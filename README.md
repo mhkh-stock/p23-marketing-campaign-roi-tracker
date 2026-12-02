@@ -95,7 +95,7 @@ in the method.
 | `src/build_workbook.py` | Builds the workbook: 6 sheets, live formulas |
 | `src/build_report.py` | Builds the 2-page PDF + charts from `outputs/summary.json` |
 | `src/checks.py` | Data-quality + reconciliation checks as code — 1,000+ checks, all passing |
-| `requirements.txt` | Pinned: `openpyxl==3.1.2`, `reportlab==5.0.1`, `matplotlib==3.6.3` (Python 3.12) |
+| `requirements.txt` | Pinned: `openpyxl==3.1.2`, `reportlab==5.0.1`, `matplotlib==3.8.4` (Python 3.12) |
 
 ## How it fits together
 
@@ -248,6 +248,9 @@ also recalculated in LibreOffice: every total matches the
 recompute exactly, with zero error values.
 
 ## Reproduce it (2 minutes)
+
+First time only: `pip install -r requirements.txt` (openpyxl,
+reportlab, matplotlib — pinned, Python 3.12).
 
 ```bash
 python3 src/generate_data.py   # rebuild the SAMPLE file (seed 20261119)
