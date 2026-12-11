@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build the P23 deliverables from the SAMPLE campaign data.
 
-Recomputes every number from outputs/summary.json (itself recomputed
-from the raw CSV by src/analyze.py — nothing is typed in by hand)
+Recomputes every number and every named claim from
+outputs/summary.json (itself recomputed from the raw CSV by
+src/analyze.py — nothing is typed in by hand)
 and produces:
   * outputs/channel_roas.png — ROAS by channel (matplotlib)
   * outputs/monthly_trend.png — spend vs revenue by month (matplotlib)
@@ -13,6 +14,7 @@ and produces:
 Run:  python3 src/build_report.py
 """
 import json
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -38,6 +40,8 @@ CHART_CH = ROOT / "outputs" / "channel_roas.png"
 CHART_MO = ROOT / "outputs" / "monthly_trend.png"
 PDF = ROOT / "outputs" / "campaign_roi_report.pdf"
 
+if not SUMMARY.exists():
+    sys.exit(f"FAIL: {SUMMARY} not found — run src/analyze.py first.")
 s = json.loads(SUMMARY.read_text(encoding="utf-8"))
 TOT_SPEND = s["total_spend_pkr"]
 TOT_REV = s["total_revenue_pkr"]
@@ -133,12 +137,19 @@ def p(txt, style="Normal"):
 kills = [c for c in CAMPS if c["call"] == "Kill"]
 best = max(CAMPS, key=lambda x: x["roas"])
 worst = min(CAMPS, key=lambda x: x["roas"])
+most_clicks = max(CHANS, key=lambda x: x["clicks"])
+best_conv = max(CHANS, key=lambda x: x["conversion_rate_pct"])
+lowest_conv = min(CHANS, key=lambda x: x["conversion_rate_pct"])
+
+
+def short_channel(name):
+    return name[:-4] if name.endswith(" Ads") else name
 
 story = [
     p("StyleHub.pk — Marketing Campaign ROI Tracker", "Title"),
-    p("SAMPLE delivery on DEMO data · Jan–Jun 2026 · "
-      "12 campaigns, 7 channels · Which campaigns earn their money "
-      "back?", "Normal"),
+    p(f"SAMPLE delivery on DEMO data · Jan–Jun 2026 · "
+      f"{s['total_campaigns']} campaigns, {len(CHANS)} channels · "
+      f"Which campaigns earn their money back?", "Normal"),
     Spacer(1, 0.12 * cm),
     p(f"<b>PKR {TOT_SPEND:,} spent · PKR {TOT_REV:,} back · "
       f"ROAS {ROAS}x · {IMPR:,} impressions · {CLICKS:,} clicks · "
@@ -176,9 +187,13 @@ story = [
       f"{s['worst_channel_roas']} "
       f"({s['worst_channel_roas_value']}x). Biggest revenue channel: "
       f"{s['best_channel_revenue']} "
-      f"(PKR {s['best_channel_revenue_value']:,}). TikTok brings the "
-      f"most clicks in the account at the lowest conversion rate — "
-      f"cheap traffic that does not buy.",
+      f"(PKR {s['best_channel_revenue_value']:,}). "
+      f"{short_channel(most_clicks['channel'])} brings the most "
+      f"clicks in the account ({most_clicks['clicks']:,}) at a "
+      f"{most_clicks['conversion_rate_pct']}% conversion rate"
+      + (" — the lowest of any channel, cheap traffic that does "
+         "not buy." if most_clicks["channel"]
+         == lowest_conv["channel"] else "."),
       "Normal"),
     Spacer(1, 0.1 * cm),
     p("Every campaign — with its call", "Heading2"),
@@ -196,8 +211,11 @@ story = [
     p(f"<b>Best campaign: {best['campaign_name']} (ROAS "
       f"{best['roas']}x, payback {best['payback_days']} days). "
       f"Worst: {worst['campaign_name']} (ROAS {worst['roas']}x, "
-      f"payback {worst['payback_days']} days — longer than its "
-      f"{worst['days']}-day flight, so it never paid back).</b> "
+      f"payback {worst['payback_days']} days"
+      + (f" — longer than its {worst['days']}-day flight, so it "
+         f"never paid back" if worst["payback_days"] is not None
+         and worst["payback_days"] > worst["days"] else "")
+      + ").</b> "
       f"Call rule: ROAS &lt; 1.00 = Kill; ROAS ≥ 3.00 and spend "
       f"&lt; PKR 900,000 = Scale; ROAS ≥ 3.00 at bigger spend = "
       f"Keep — proven at scale; otherwise Keep / Watch.",
@@ -213,12 +231,14 @@ story = [
             str(m["conversions"]), f"{m['roas']}x"] for m in MO],
         [2.6 * cm, 3.4 * cm, 3.2 * cm, 3.2 * cm, 2 * cm, 2.4 * cm]),
     Spacer(1, 0.12 * cm),
-    p("January–February ran at ROAS 1.76–1.84x — the account was "
-      "carrying the Brand Awareness flight and the TikTok launch. "
-      "From March the Eid campaigns and the Influencer flight land "
-      "and ROAS jumps to 3.09x, peaking at 4.05x in April. Spend is "
-      "spread by day-share across each campaign's flight, so the "
-      "monthly numbers are the campaigns' own days, not a guess.",
+    p(f"{MO[0]['month']}–{MO[1]['month']} ran at ROAS "
+      f"{min(MO[0]['roas'], MO[1]['roas'])}–"
+      f"{max(MO[0]['roas'], MO[1]['roas'])}x. ROAS then reached "
+      f"{MO[2]['roas']}x in {MO[2]['month']}, peaking at "
+      f"{max(MO, key=lambda m: m['roas'])['roas']}x in "
+      f"{max(MO, key=lambda m: m['roas'])['month']}. Spend is "
+      f"spread by day-share across each campaign's flight, so the "
+      f"monthly numbers are the campaigns' own days, not a guess.",
       "Normal"),
     Spacer(1, 0.1 * cm),
     p("The funnel — impressions to orders", "Heading2"),
@@ -231,11 +251,12 @@ story = [
     Spacer(1, 0.12 * cm),
     p(f"Only {FUN[2]['share_of_impressions']}% of impressions "
       f"become an order. The leak that matters is click → order: "
-      f"{CR}% of clicks convert. Email converts at "
-      f"{[c for c in CHANS if c['channel'] == 'Email'][0]['conversion_rate_pct']}% "
-      f"on a small list; TikTok converts at "
-      f"{[c for c in CHANS if c['channel'] == 'TikTok Ads'][0]['conversion_rate_pct']}% "
-      f"on the biggest click volume in the account.",
+      f"{CR}% of clicks convert. "
+      f"{short_channel(best_conv['channel'])} converts best at "
+      f"{best_conv['conversion_rate_pct']}%; "
+      f"{short_channel(most_clicks['channel'])} converts at "
+      f"{most_clicks['conversion_rate_pct']}% on the biggest "
+      f"click volume in the account.",
       "Normal"),
     Spacer(1, 0.1 * cm),
     p("What to do next — five actions from the data", "Heading2"),

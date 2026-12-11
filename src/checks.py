@@ -114,6 +114,18 @@ def month_bounds(month):
 
 
 # ── raw file ────────────────────────────────────────────────────────
+_required = [RAW / "campaigns_SAMPLE.csv", SUMMARY, WORKBOOK, PDF,
+             MD, CHART_CH, CHART_MO]
+_missing = [str(x) for x in _required if not x.exists()]
+check("inputs: all required files exist", not _missing,
+      "; ".join(_missing))
+if _missing:
+    print(f"\n{len(ran) - len(fails)}/{len(ran)} checks passed, "
+          f"{len(fails)} failed")
+    print("FAIL: missing input file(s) — rebuild with "
+          "src/generate_data.py, src/analyze.py, "
+          "src/build_workbook.py, src/build_report.py first.")
+    sys.exit(1)
 raw = list(csv.DictReader(open(RAW / "campaigns_SAMPLE.csv",
                                encoding="utf-8")))
 check("raw: 12 campaigns", len(raw) == 12, f"got {len(raw)}")
@@ -294,9 +306,14 @@ check("total: scale avg ROAS",
                    if c["call"] == "Scale")
                / sum(c["spend_pkr"] for c in campaigns
                      if c["call"] == "Scale"))))
-check("total: reallocated revenue",
-      s["reallocated_revenue_pkr"]
-      == int(round(s["kill_spend_pkr"] * s["scale_avg_roas"])))
+check("total: reallocated revenue (exact Scale ratio, not the "
+      "rounded ROAS)",
+      s["reallocated_revenue_pkr"] == int(round(
+          s["kill_spend_pkr"]
+          * sum(c["revenue_pkr"] for c in campaigns
+                if c["call"] == "Scale")
+          / sum(c["spend_pkr"] for c in campaigns
+                if c["call"] == "Scale"))))
 
 # ── channels ────────────────────────────────────────────────────────
 by_ch = {c["channel"]: c for c in s["channels"]}
@@ -436,12 +453,24 @@ for needle in (f"PKR {s['total_spend_pkr']:,}",
 # ── workbook recalc ─────────────────────────────────────────────────
 # always re-run the recalc, so the check count is stable run to run
 RECALC_DIR.mkdir(parents=True, exist_ok=True)
-res = subprocess.run(
-    ["soffice", "--headless", "--calc", "--convert-to", "xlsx",
-     "--outdir", str(RECALC_DIR), str(WORKBOOK)],
-    capture_output=True, text=True, timeout=300)
-check("recalc: soffice ran", res.returncode == 0, res.stderr[-300:])
+try:
+    res = subprocess.run(
+        ["soffice", "--headless", "--calc", "--convert-to", "xlsx",
+         "--outdir", str(RECALC_DIR), str(WORKBOOK)],
+        capture_output=True, text=True, timeout=300)
+    soffice_ok = res.returncode == 0
+    soffice_detail = res.stderr[-300:]
+except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+    soffice_ok = False
+    soffice_detail = (f"LibreOffice (soffice) unavailable: {exc} — "
+                      "install LibreOffice to run the recalc checks")
+check("recalc: soffice ran", soffice_ok, soffice_detail)
 check("recalc file exists", RECALC.exists())
+if not (soffice_ok and RECALC.exists()):
+    print(f"\n{len(ran) - len(fails)}/{len(ran)} checks passed, "
+          f"{len(fails)} failed")
+    print("FAIL: workbook recalc could not run — see above.")
+    sys.exit(1)
 wb = load_workbook(RECALC, data_only=True)
 
 # no error values anywhere in the recalc
@@ -684,10 +713,14 @@ check("recalc Funnel total ROAS",
 check("pdf exists", PDF.exists())
 check("pdf size > 50KB", PDF.stat().st_size > 50_000,
       f"{PDF.stat().st_size} bytes")
-res = subprocess.run(["pdfinfo", str(PDF)], capture_output=True,
-                     text=True)
+try:
+    res = subprocess.run(["pdfinfo", str(PDF)], capture_output=True,
+                         text=True)
+    pdfinfo_out = res.stdout
+except FileNotFoundError:
+    pdfinfo_out = ""
 pages = None
-for line in res.stdout.splitlines():
+for line in pdfinfo_out.splitlines():
     if line.startswith("Pages:"):
         pages = int(line.split(":")[1].strip())
 check("pdf is 2 pages", pages == 2, f"pages={pages}")
@@ -713,6 +746,22 @@ for path, label in ((README, "README"), (PACKAGE, "PACKAGE-NOTE")):
             check(f"{label} contains {needle!r}", needle in txt)
         check(f"{label} says SAMPLE, not real client work",
               "SAMPLE" in txt and "fictional" in txt.lower())
+
+# ── regression: generated text must compute its named claims ───────
+# The recommendations / narratives once typed SAMPLE campaign and
+# channel facts by hand (and crashed when a campaign was renamed).
+# The builders must contain no SAMPLE campaign names or typed
+# sample-only figures; channel names in the tracked-channel list
+# are configuration, not claims.
+_sample_literals = [c["campaign_name"] for c in campaigns] + [
+    "15.98", "83,000", "2.43", "1.76", "3.09x", "4.05x"]
+for _src_name in ("analyze.py", "build_report.py",
+                  "build_workbook.py"):
+    _src = (PROJECT / "src" / _src_name).read_text(encoding="utf-8")
+    _found = [lit for lit in _sample_literals if lit in _src]
+    check(f"regression: src/{_src_name} hardcodes no SAMPLE "
+          f"campaign names or typed sample figures",
+          not _found, ", ".join(_found))
 
 print(f"\n{len(ran) - len(fails)}/{len(ran)} checks passed, "
       f"{len(fails)} failed")

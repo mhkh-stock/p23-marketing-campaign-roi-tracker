@@ -7,18 +7,18 @@
                            45% margin, blended payback), best / worst
                            campaign and channel, Kill / Scale / Keep
                            counts — all live formulas over Campaigns
-  Campaigns              — all 12 campaigns (values for the source
+  Campaigns              — every campaign (values for the source
                            columns, live formulas for days, CTR, CPC,
                            CPA, conversion rate, ROAS, revenue per
                            click, gross profit, payback days and the
                            Kill / Scale / Keep call) plus the monthly
                            day-share split (spend / revenue /
                            conversions per month, live formulas)
-  Channels               — 7 channels: campaigns, spend, traffic,
+  Channels               — the 7 tracked channels: campaigns, spend, traffic,
                            revenue, all rates, gross profit, campaign
                            days, payback — COUNTIF / SUMIF over
                            Campaigns
-  Monthly Trend          — 6 months (day-share split): campaigns
+  Monthly Trend          — Jan-Jun 2026 (day-share split): campaigns
                            active, spend, revenue, conversions, ROAS
                            + totals + chart
   Funnel                 — impressions -> clicks -> conversions with
@@ -30,6 +30,7 @@
     python3 src/build_workbook.py
 """
 import csv
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -77,8 +78,18 @@ def dstr(d):
 
 
 def main():
-    raw = list(csv.DictReader(
-        open(RAW / "campaigns_SAMPLE.csv", encoding="utf-8")))
+    raw_path = RAW / "campaigns_SAMPLE.csv"
+    if not raw_path.exists():
+        sys.exit(f"FAIL: campaign file not found: {raw_path} — "
+                 "run src/generate_data.py or place the client "
+                 "export there first.")
+    raw = list(csv.DictReader(open(raw_path, encoding="utf-8")))
+    if not raw:
+        sys.exit(f"FAIL: campaign file is empty: {raw_path}")
+    unknown = sorted({r["channel"] for r in raw} - set(CHANNELS))
+    if unknown:
+        sys.exit("FAIL: unknown channel(s) " + ", ".join(unknown)
+                 + " — this tracker covers: " + ", ".join(CHANNELS))
     raw.sort(key=lambda r: (r["start_date"], r["campaign_id"]))
     n = len(raw)
     last = n + 1  # last data row on Campaigns (row 1 = header)
@@ -418,9 +429,9 @@ def main():
         "StyleHub.pk — Marketing Campaign ROI Tracker")
     db.cell(row=1, column=1).font = TITLE_FONT
     db.cell(row=2, column=1).value = (
-        "SAMPLE delivery on DEMO data · Jan–Jun 2026 · "
-        "12 campaigns, 7 channels · All numbers are live formulas "
-        "over Campaigns")
+        f"SAMPLE delivery on DEMO data · Jan–Jun 2026 · "
+        f"{n} campaigns, {len(CHANNELS)} channels · All numbers "
+        f"are live formulas over Campaigns")
     db.cell(row=2, column=1).font = Font(italic=True, size=11)
     db.append(["KPI", "Value", "How it is calculated"])
     style_header(db, 3, row=3)
@@ -548,6 +559,25 @@ def main():
     md.cell(row=1, column=1).value = "Method — how to read this workbook"
     md.cell(row=1, column=1).font = Font(bold=True, size=12,
                                          color="1F4E79")
+    # Method-sheet facts computed from the raw file, not typed
+    # from the SAMPLE story
+    ch_agg = {}
+    for r in raw:
+        a = ch_agg.setdefault(r["channel"], [0, 0, 0, 0])
+        a[0] += int(r["spend_pkr"]); a[1] += int(r["revenue_pkr"])
+        a[2] += int(r["clicks"]); a[3] += int(r["conversions"])
+    lowest_conv_ch = min(
+        ch_agg, key=lambda c: ch_agg[c][3] / ch_agg[c][2]
+        if ch_agg[c][2] else 0)
+    best_roas_ch = max(
+        ch_agg, key=lambda c: ch_agg[c][1] / ch_agg[c][0]
+        if ch_agg[c][0] else 0)
+    br = ch_agg[best_roas_ch]
+    kill_n = sum(1 for r in raw
+                 if int(r["revenue_pkr"]) < int(r["spend_pkr"]))
+    kill_phrase = ("both Kill campaigns are" if kill_n == 2 else
+                   f"all {kill_n} Kill campaigns are" if kill_n
+                   else "no campaign is")
     lines = [
         "SAMPLE delivery on DEMO data. StyleHub.pk is a fictional "
         "Pakistani fashion e-commerce store; the 12 campaigns were "
@@ -569,8 +599,8 @@ def main():
         "Payback days = spend / (gross profit / campaign days): how "
         "many days of gross profit it takes to earn the spend back. "
         "A campaign whose payback is longer than its flight never "
-        "paid back while it ran — both Kill campaigns are in that "
-        "position.",
+        f"paid back while it ran — {kill_phrase} in that "
+        f"position.",
         "",
         "The call rule: ROAS < 1.00 -> Kill (every rupee returns "
         "less than a rupee). ROAS >= 3.00 and spend < PKR 900,000 -> "
@@ -590,13 +620,15 @@ def main():
         "Funnel: impressions -> clicks -> conversions. Conversion "
         "at each step = this stage / the previous stage. The leak "
         "that matters is click -> order: only a small share of "
-        "clicks become orders, and TikTok's share is the smallest "
-        "of any paid channel.",
+        f"clicks become orders, and "
+        f"{lowest_conv_ch[:-4] if lowest_conv_ch.endswith(' Ads') else lowest_conv_ch}'s "
+        f"share is the smallest of any channel.",
         "",
-        "Small bases are noisy: Email's 15.98x ROAS sits on only "
-        "PKR 83,000 of spend and 301 orders — the rate is real, the "
-        "scale is not. Every rate in this workbook sits next to its "
-        "spend and its order count, so the reader can see both.",
+        f"Small bases are noisy: {best_roas_ch}'s "
+        f"{br[1] / br[0]:.2f}x ROAS sits on only PKR {br[0]:,} of "
+        f"spend and {br[3]} orders — the rate is real, the scale "
+        f"is not. Every rate in this workbook sits next to its "
+        f"spend and its order count, so the reader can see both.",
         "",
         "For Email and SMS/WhatsApp, 'impressions' means messages "
         "sent (emails delivered / SMS delivered), and CTR means "

@@ -129,7 +129,7 @@ Client ad-platform export (same columns) ──▶ src/analyze.py ──▶ summ
   **Google Search (PKR 5,153,300 at ROAS 3.51x)**
 - **Reallocation: the PKR 740,000 freed from the Kill campaigns,
   at the Scale campaigns' average ROAS of 4.24x, returns about
-  PKR 3,137,600 instead of PKR 637,400**
+  PKR 3,136,592 instead of PKR 637,400**
 
 ## Every campaign — with its call
 
@@ -150,8 +150,9 @@ Client ad-platform export (same columns) ──▶ src/analyze.py ──▶ summ
 
 Winback — Lapsed Buyers has the best ROAS in the account
 (18.17x) but only PKR 38,000 of spend behind it — it is a small
-list, not a big lever. The biggest proven winner at scale is
-Influencer Fest — Ayesha (6.76x on PKR 300,000). The two Kill
+list, not a big lever. The highest-ROAS Scale campaign
+already spending at scale (PKR 300,000+) is Influencer Fest —
+Ayesha (6.76x on PKR 300,000). The two Kill
 campaigns both fail the same test twice: ROAS below 1.00 and a
 payback longer than the flight that ran them.
 
@@ -169,8 +170,9 @@ payback longer than the flight that ran them.
 
 TikTok Ads brings the most clicks in the account (164,779) at
 the lowest conversion rate (0.51%) — cheap traffic that does not
-buy. Email brings the orders (4.49% conversion) on the smallest
-spend in the account. Google Search is the revenue engine:
+buy. Email brings the orders (4.49% conversion) on the
+second-smallest spend in the account (PKR 83,000; only
+SMS/WhatsApp spends less, at PKR 60,000). Google Search is the revenue engine:
 PKR 5,153,300, more than any other channel, at ROAS 3.51x.
 
 ## Month by month (day-share split)
@@ -214,23 +216,24 @@ the biggest click volume in the account.
    campaign in the account by ROAS (18.17x, payback 4.52 days,
    PKR 690,600 on PKR 38,000 spend) — but it runs on a small
    email list, so it cannot absorb a big budget. Put the
-   PKR 740,000 freed from the Kill campaigns into the biggest
-   proven winner at scale instead, Influencer Fest — Ayesha
+   PKR 740,000 freed from the Kill campaigns into the
+   highest-ROAS Scale campaign already spending at scale
+   instead, Influencer Fest — Ayesha
    (ROAS 6.76x, PKR 2,028,600 on PKR 300,000 spend). At the Scale
    campaigns' average ROAS of 4.24 that money returns about
-   PKR 3,137,600 instead of PKR 637,400.**
+   PKR 3,136,592 instead of PKR 637,400.**
 3. **Fix TikTok before spending more on it: 164,779 clicks — the
    most traffic in the account — at a 0.51% conversion rate, the
-   lowest of any paid channel. The clicks are cheap (PKR 8 each)
+   lowest of any channel. The clicks are cheap (PKR 8 each)
    but they do not buy: CPA is PKR 1,631. Send TikTok traffic to
    a dedicated landing page and tighten the audience before the
    next rupee goes in.**
 4. **Grow Email — the best ROAS in the account (15.98x) on only
    PKR 83,000 spend. It returned PKR 1,326,100 from 301 orders,
    but the list is too small to move the business. Grow the list
-   (checkout opt-in, Eid / sale captures) before raising email
+   (checkout opt-in, sale captures) before raising email
    spend.**
-5. **Hold the proven Search / Shopping core and watch the two
+5. **Hold the proven core and watch the two highest-ROAS
    mid-table campaigns: Google Search is the biggest revenue
    channel (PKR 5,153,300 at ROAS 3.51); Eid Collection —
    Shopping and Ramadan Festive Push sit at ROAS 2.43–2.66 —
@@ -261,5 +264,10 @@ python3 src/checks.py          # 1,000+ checks — expect all passing
 ```
 
 On a real client file, replace `data/raw/campaigns_SAMPLE.csv`
-with the ad-platform export (same columns) and skip
-`generate_data.py` — everything downstream runs unchanged.
+with the ad-platform export (same columns, the same 7 tracked
+channels, flights inside Jan–Jun 2026) and skip
+`generate_data.py` — everything downstream runs unchanged, and
+every named claim in the recommendations is recomputed from
+that file. A file with an unknown channel or a flight outside
+the window stops with a clear FAIL message instead of producing
+a wrong report.

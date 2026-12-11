@@ -43,5 +43,5 @@ Email at 15.98x, worst channel SMS/WhatsApp at 0.79x, biggest
 revenue channel Google Search at PKR 5,153,300, the 2 Kill
 campaigns burned PKR 740,000 for PKR 637,400 back while the freed
 budget at the Scale campaigns' 4.24x average ROAS returns about
-PKR 3,137,600, 1,000+ automated checks passing, and a 2-page PDF
+PKR 3,136,592, 1,000+ automated checks passing, and a 2-page PDF
 the buyer sees before ordering.
